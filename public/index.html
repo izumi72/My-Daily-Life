@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="description" content="My Daily Life — Pengelolaan aktivitas harian, evaluasi produktivitas, dan pencatatan keuangan pribadi (WITA)." />
+  <title>My Daily Life — Daily Planner &amp; Finance Tracker</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-20 lg:bottom-6 right-4 z-[90] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- Active Alarm Banner -->
+  <div id="alarm-banner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[95] w-[calc(100%-2rem)] max-w-md bg-blue-600 text-white rounded-2xl shadow-2xl p-4 border border-blue-400 alarm-active">
+    <div class="flex items-start gap-3">
+      <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+        <i data-lucide="bell-ring" class="w-5 h-5"></i>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="text-xs font-semibold uppercase tracking-wider text-blue-100">Pengingat Jadwal (WITA)</div>
+        <div id="alarm-banner-title" class="font-bold text-base leading-snug mt-0.5 truncate">Kegiatan</div>
+        <div id="alarm-banner-time" class="text-xs text-blue-100 mt-0.5">00:00 – 01:00</div>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <button id="alarm-banner-start" class="px-3 py-1.5 rounded-lg bg-white text-blue-700 text-xs font-bold hover:bg-blue-50 transition">Sedang Dikerjakan</button>
+          <button id="alarm-banner-done" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-white text-xs font-bold hover:bg-emerald-600 transition">Tandai Selesai</button>
+          <button id="alarm-banner-dismiss" class="px-3 py-1.5 rounded-lg bg-blue-500/60 text-white text-xs font-semibold hover:bg-blue-500 transition">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="boot-loader" class="fixed inset-0 z-[100] bg-slate-50 flex flex-col items-center justify-center gap-3">
+    <img src="/icon.svg" alt="My Daily Life" class="w-14 h-14 rounded-2xl shadow-md" />
+    <div class="text-sm font-semibold text-slate-600">Memuat My Daily Life...</div>
+  </div>
+
+  <!-- ==================== AUTH SCREEN ==================== -->
+  <section id="auth-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-blue-50/40 to-emerald-50/30">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200/80 shadow-xl shadow-slate-200/50 p-6 sm:p-8 modal-card">
+      <div class="flex items-center gap-3 mb-6">
+        <img src="/icon.svg" alt="My Daily Life" class="w-12 h-12 rounded-2xl shadow-sm shrink-0" />
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-slate-900">My Daily Life</h1>
+          <p class="text-xs text-slate-500 font-medium">Daily Planner, Evaluasi &amp; Keuangan (WITA)</p>
+        </div>
+      </div>
+
+      <button type="button" id="auth-mode-badge" class="w-full mb-5 px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 text-xs transition hover:opacity-90 bg-slate-50 border-slate-200 text-slate-600">
+        <span class="flex items-center gap-2 font-semibold">
+          <span id="auth-mode-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+          <span id="auth-mode-text">Memeriksa koneksi database...</span>
+        </span>
+        <span class="underline text-[11px] font-semibold">Detail</span>
+      </button>
+
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-100 mb-5">
+        <button type="button" id="tab-login" class="py-2 rounded-lg text-sm font-bold bg-white text-blue-700 shadow-sm transition">Masuk</button>
+        <button type="button" id="tab-register" class="py-2 rounded-lg text-sm font-semibold text-slate-500 hover:text-slate-800 transition">Daftar Akun</button>
+      </div>
+
+      <div id="auth-error" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium leading-relaxed"></div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
+          <input type="email" id="login-email" required autocomplete="email" placeholder="nama@email.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 bg-slate-50/60" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Kata Sandi</label>
+          <div class="relative">
+            <input type="password" id="login-password" required autocomplete="current-password" placeholder="Masukkan kata sandi" class="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 bg-slate-50/60" />
+            <button type="button" data-toggle-pass="login-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <button type="submit" id="login-submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm shadow-blue-200 transition">Masuk ke Dashboard</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="hidden space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Lengkap</label>
+          <input type="text" id="reg-name" required minlength="2" autocomplete="name" placeholder="Contoh: Tarmizi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 bg-slate-50/60" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
+          <input type="email" id="reg-email" required autocomplete="email" placeholder="nama@email.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 bg-slate-50/60" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Kata Sandi (minimal 6 karakter)</label>
+          <div class="relative">
+            <input type="password" id="reg-password" required minlength="6" autocomplete="new-password" placeholder="Buat kata sandi kuat" class="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 bg-slate-50/60" />
+            <button type="button" data-toggle-pass="reg-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <button type="submit" id="reg-submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm shadow-emerald-200 transition">Buat Akun Baru</button>
+      </form>
+
+      <p class="mt-6 text-[11px] text-center text-slate-400 leading-relaxed">
+        Setiap akun memiliki ruang data terpisah dan aman.<br/>Zona waktu otomatis menggunakan <strong>WITA (Asia/Makassar)</strong>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex">
+
+    <!-- Desktop Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
+      <div class="px-5 py-5 border-b border-slate-100 flex items-center gap-3">
+        <img src="/icon.svg" alt="My Daily Life" class="w-10 h-10 rounded-xl shrink-0" />
+        <div class="min-w-0">
+          <div class="font-extrabold text-base tracking-tight text-slate-900 truncate">My Daily Life</div>
+          <div class="text-[11px] font-medium text-slate-500">Planner &amp; Finance (WITA)</div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+        <button data-nav="dashboard" class="nav-btn active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i><span>Dashboard</span>
+        </button>
+        <button data-nav="schedule" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+          <i data-lucide="calendar-check" class="w-4 h-4 shrink-0"></i><span>Jadwal Harian</span>
+        </button>
+        <button data-nav="finance" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+          <i data-lucide="wallet" class="w-4 h-4 shrink-0"></i><span>Keuangan</span>
+        </button>
+        <button data-nav="evaluation" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+          <i data-lucide="clipboard-pen" class="w-4 h-4 shrink-0"></i><span>Evaluasi</span>
+        </button>
+        <button data-nav="history" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+          <i data-lucide="history" class="w-4 h-4 shrink-0"></i><span>Riwayat</span>
+        </button>
+        <button data-nav="report" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i><span>Laporan</span>
+        </button>
+
+        <div class="pt-4 mt-4 border-t border-slate-100 space-y-1">
+          <button type="button" data-open-modal="alarm-modal" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+            <span class="flex items-center gap-3"><i data-lucide="bell" class="w-4 h-4 shrink-0"></i><span>Pengingat &amp; Alarm</span></span>
+            <span id="sidebar-alarm-dot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+          </button>
+          <button type="button" data-open-modal="export-modal" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+            <i data-lucide="download" class="w-4 h-4 shrink-0"></i><span>Backup &amp; Ekspor</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="p-3 border-t border-slate-100 space-y-2.5">
+        <button type="button" id="sidebar-mode-badge" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition">
+          <span id="sidebar-mode-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="sidebar-mode-text" class="truncate">Cloud Sync</span>
+        </button>
+
+        <div class="flex items-center justify-between gap-2 px-2 py-1">
+          <div class="min-w-0">
+            <div id="sidebar-user-name" class="text-sm font-bold text-slate-900 truncate">Pengguna</div>
+            <div id="sidebar-user-email" class="text-[11px] text-slate-500 truncate">email@contoh.com</div>
+          </div>
+          <button type="button" id="logout-btn" title="Keluar" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile / Tablet Header -->
+    <header id="mobile-header" class="lg:hidden fixed top-0 inset-x-0 z-30 h-14 bg-white/95 backdrop-blur border-b border-slate-200 px-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <img src="/icon.svg" alt="My Daily Life" class="w-8 h-8 rounded-lg shrink-0" />
+        <div class="min-w-0">
+          <div class="text-sm font-extrabold text-slate-900 leading-none truncate">My Daily Life</div>
+          <div id="mobile-live-clock" class="text-[11px] font-semibold text-blue-600 tabular-nums mt-0.5">--:--:-- WITA</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button type="button" id="mobile-mode-btn" title="Status Database" class="p-2 rounded-lg hover:bg-slate-100">
+          <span id="mobile-mode-dot" class="block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        </button>
+        <button type="button" data-open-modal="alarm-modal" title="Pengingat & Alarm" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100 relative">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span id="mobile-alarm-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-600"></span>
+        </button>
+        <button type="button" data-open-modal="export-modal" title="Backup & Ekspor" class="p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+          <i data-lucide="download" class="w-4 h-4"></i>
+        </button>
+        <button type="button" id="mobile-logout-btn" title="Keluar" class="p-2 rounded-lg text-slate-600 hover:text-rose-600 hover:bg-rose-50">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 lg:ml-64 pt-16 lg:pt-0 pb-24 lg:pb-10 w-full min-w-0">
+      <div class="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+
+        <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+        <section id="view-dashboard" class="app-view space-y-6">
+          <!-- Hero Greeting & Real-time Clock -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+            <div>
+              <div id="dash-date-label" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold mb-2">
+                <i data-lucide="calendar" class="w-3.5 h-3.5"></i><span id="dash-date-text">Memuat tanggal...</span>
+              </div>
+              <h2 id="dash-greeting" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Selamat Datang</h2>
+              <p class="text-sm text-slate-500 mt-1">Kelola jadwal harian, bukti pelaksanaan, dan keuangan pribadimu secara teratur.</p>
+            </div>
+            <div class="flex flex-col sm:items-end gap-3 shrink-0">
+              <div class="bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 inline-flex items-center gap-3 self-start sm:self-auto">
+                <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+                  <i data-lucide="clock" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div id="dash-live-clock" class="text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums text-slate-900 leading-none">--:--:--</div>
+                  <div class="text-[11px] font-semibold text-slate-500 mt-0.5">Waktu Indonesia Tengah (WITA)</div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="dash-add-schedule" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">
+                  <i data-lucide="plus" class="w-4 h-4"></i>Tambah Jadwal
+                </button>
+                <button type="button" id="dash-add-tx" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                  <i data-lucide="wallet" class="w-4 h-4"></i>Catat Transaksi
+                </button>
+                <button type="button" id="dash-export-ics" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                  <i data-lucide="calendar-plus" class="w-4 h-4 text-blue-600"></i>.ics Hari Ini
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI Cards Grid -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500">Total Jadwal</span>
+                <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="list-todo" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpi-total" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tabular-nums">0</div>
+              <div class="text-[11px] text-slate-500 mt-1">Rencana hari ini</div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500">Sudah Selesai</span>
+                <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpi-completed" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-2 tabular-nums">0</div>
+              <div id="kpi-pct-sub" class="text-[11px] text-emerald-700 font-semibold mt-1">0% terlaksana</div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500">Belum Terlaksana</span>
+                <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i data-lucide="clock-alert" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpi-incomplete" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2 tabular-nums">0</div>
+              <div id="kpi-incomplete-detail" class="text-[11px] text-slate-500 mt-1">0 belum • 0 berjalan</div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500">Jadwal Berubah</span>
+                <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="git-compare" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpi-changed" class="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-2 tabular-nums">0</div>
+              <div class="text-[11px] text-slate-500 mt-1">Tercatat di histori</div>
+            </div>
+          </div>
+
+          <!-- Finance Today Strip -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-sm flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold text-emerald-700">Pemasukan Hari Ini</div>
+                <div id="kpi-income" class="text-xl font-extrabold text-emerald-600 mt-1 tabular-nums">Rp0</div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="trending-up" class="w-5 h-5"></i></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-rose-200/80 p-4 shadow-sm flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold text-rose-700">Pengeluaran Hari Ini</div>
+                <div id="kpi-expense" class="text-xl font-extrabold text-rose-600 mt-1 tabular-nums">Rp0</div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><i data-lucide="trending-down" class="w-5 h-5"></i></div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold text-slate-500">Saldo Bersih Hari Ini</div>
+                <div id="kpi-net" class="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">Rp0</div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="scale" class="w-5 h-5"></i></div>
+            </div>
+          </div>
+
+          <!-- Productivity Progress + Doughnut Chart + Today Timeline Preview -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+            <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="font-bold text-slate-900">Produktivitas Hari Ini</h3>
+                  <p class="text-xs text-slate-500">Transaksi keuangan tidak dihitung sebagai kegiatan</p>
+                </div>
+                <span id="dash-pct-big" class="text-3xl font-extrabold text-blue-600 tabular-nums">0%</span>
+              </div>
+
+              <!-- Progress Bar -->
+              <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden mb-5">
+                <div id="dash-progress-bar" class="h-full rounded-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all duration-500" style="width: 0%"></div>
+              </div>
+
+              <div class="relative h-48 sm:h-52 flex items-center justify-center">
+                <canvas id="dash-productivity-chart"></canvas>
+                <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span id="dash-chart-center-pct" class="text-2xl font-extrabold text-slate-900 tabular-nums">0%</span>
+                  <span class="text-[11px] font-semibold text-slate-500">Selesai</span>
+                </div>
+              </div>
+
+              <div id="dash-productivity-legend" class="grid grid-cols-2 gap-2 mt-4 text-xs"></div>
+            </div>
+
+            <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 class="font-bold text-slate-900">Timeline Hari Ini</h3>
+                  <p class="text-xs text-slate-500">Urutan otomatis kegiatan dan transaksi hari ini</p>
+                </div>
+                <button type="button" data-nav="schedule" class="text-xs font-bold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">
+                  Buka Lengkap <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <div id="dash-timeline-preview" class="flex-1 space-y-2.5 max-h-[360px] overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: JADWAL HARIAN & TIMELINE ==================== -->
+        <section id="view-schedule" class="app-view hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">Jadwal &amp; Timeline Harian</h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Rencanakan kegiatan malam sebelumnya, centang bukti selesai, catat perubahan &amp; transaksi langsung.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="sched-btn-template" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>Contoh Jadwal
+              </button>
+              <button type="button" id="sched-btn-ics-day" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                <i data-lucide="calendar-plus" class="w-4 h-4 text-blue-600"></i>Ekspor .ics
+              </button>
+              <button type="button" id="sched-btn-add" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>Tambah Jadwal
+              </button>
+            </div>
+          </div>
+
+          <!-- Date Picker Bar -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="sched-prev-day" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600" title="Hari sebelumnya">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <input type="date" id="sched-date-input" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+              <button type="button" id="sched-next-day" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600" title="Hari berikutnya">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+              <button type="button" id="sched-btn-today" class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold hover:bg-blue-100 transition">Hari Ini</button>
+              <button type="button" id="sched-btn-tomorrow" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">Besok</button>
+            </div>
+            <div id="sched-date-human" class="text-xs font-bold text-slate-600"></div>
+          </div>
+
+          <!-- Inline Day Summary + Productivity -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+                <span><strong id="sched-stat-total" class="text-slate-900">0</strong> jadwal</span>
+                <span class="text-emerald-700"><strong id="sched-stat-done">0</strong> selesai</span>
+                <span class="text-blue-700"><strong id="sched-stat-progress">0</strong> berjalan</span>
+                <span class="text-rose-700"><strong id="sched-stat-missed">0</strong> tidak terlaksana</span>
+                <span class="text-amber-700"><strong id="sched-stat-changed">0</strong> berubah</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs font-bold">
+                <span class="text-slate-500">Produktivitas:</span>
+                <span id="sched-stat-pct" class="text-blue-600 text-base tabular-nums">0%</span>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div id="sched-progress-bar" class="h-full rounded-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-xs">
+              <div class="flex flex-wrap gap-4 tabular-nums">
+                <span class="text-emerald-600 font-semibold">Pemasukan: <strong id="sched-fin-in">Rp0</strong></span>
+                <span class="text-rose-600 font-semibold">Pengeluaran: <strong id="sched-fin-out">Rp0</strong></span>
+                <span class="text-slate-700 font-semibold">Saldo: <strong id="sched-fin-net">Rp0</strong></span>
+              </div>
+              <!-- Timeline filter pills -->
+              <div class="flex flex-wrap gap-1">
+                <button data-tl-filter="all" class="tl-filter-btn px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold">Semua</button>
+                <button data-tl-filter="schedule" class="tl-filter-btn px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold hover:bg-slate-200">Jadwal</button>
+                <button data-tl-filter="transaction" class="tl-filter-btn px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold hover:bg-slate-200">Transaksi</button>
+                <button data-tl-filter="changed" class="tl-filter-btn px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-semibold hover:bg-slate-200">Berubah</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Inline Quick Transaction Bar (Directly on Schedule Page!) -->
+          <form id="inline-tx-form" class="bg-white rounded-2xl border border-emerald-200/80 p-3.5 sm:p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
+                Catat Transaksi Cepat di Timeline Hari Ini
+              </div>
+              <button type="button" id="sched-btn-add-tx-full" class="text-[11px] font-semibold text-blue-600 hover:underline">Form Lengkap</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <select id="inline-tx-type" class="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+                <option value="pengeluaran">Pengeluaran (-)</option>
+                <option value="pemasukan">Pemasukan (+)</option>
+              </select>
+              <input type="text" id="inline-tx-title" required placeholder="Contoh: Sarapan / Beli bensin" class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+              <input type="number" id="inline-tx-amount" required min="1" step="1" placeholder="Nominal (Rp)" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+              <input type="time" id="inline-tx-time" required class="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-200 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
+              <button type="submit" class="sm:col-span-2 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Simpan</button>
+            </div>
+          </form>
+
+          <!-- Combined Chronological Timeline -->
+          <div id="schedule-timeline" class="space-y-3"></div>
+        </section>
+
+        <!-- ==================== VIEW 3: KEUANGAN ==================== -->
+        <section id="view-finance" class="app-view hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">Keuangan Pribadi</h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Kelola pemasukan dan pengeluaran terpisah per bulan maupun harian.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input type="month" id="fin-month-input" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800" />
+              <button type="button" id="fin-btn-add" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>Tambah Transaksi
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm">
+              <div class="text-xs font-semibold text-emerald-700">Total Pemasukan Bulan Ini</div>
+              <div id="fin-kpi-in" class="text-2xl font-extrabold text-emerald-600 mt-1 tabular-nums">Rp0</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-rose-200 p-5 shadow-sm">
+              <div class="text-xs font-semibold text-rose-700">Total Pengeluaran Bulan Ini</div>
+              <div id="fin-kpi-out" class="text-2xl font-extrabold text-rose-600 mt-1 tabular-nums">Rp0</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Saldo Bersih Bulan Ini</div>
+              <div id="fin-kpi-net" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">Rp0</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+              <h3 class="font-bold text-slate-900 mb-1">Komposisi Pengeluaran</h3>
+              <p class="text-xs text-slate-500 mb-4">Berdasarkan kategori di bulan terpilih</p>
+              <div class="h-60 relative flex items-center justify-center">
+                <canvas id="fin-category-chart"></canvas>
+                <div id="fin-chart-empty" class="hidden text-xs text-slate-400">Belum ada pengeluaran di bulan ini.</div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 class="font-bold text-slate-900">Daftar Transaksi</h3>
+                <div class="flex gap-2">
+                  <select id="fin-filter-type" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-slate-50">
+                    <option value="all">Semua Jenis</option>
+                    <option value="pemasukan">Pemasukan</option>
+                    <option value="pengeluaran">Pengeluaran</option>
+                  </select>
+                  <select id="fin-filter-cat" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-slate-50">
+                    <option value="all">Semua Kategori</option>
+                  </select>
+                </div>
+              </div>
+              <div id="fin-tx-list" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: EVALUASI HARIAN ==================== -->
+        <section id="view-evaluation" class="app-view hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">Evaluasi Harian</h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Refleksi malam untuk meninjau capaian hari ini dan menyusun target esok hari.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="date" id="eval-date-input" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800" />
+              <button type="button" id="eval-btn-autofill" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold transition">
+                <i data-lucide="wand-2" class="w-4 h-4"></i>Tarik Otomatis
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Form -->
+            <form id="eval-form" class="lg:col-span-8 bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">1. Apa saja kegiatan yang berhasil saya selesaikan hari ini?</label>
+                <textarea id="eval-completed" rows="2" placeholder="Tuliskan kegiatan yang tuntas hari ini..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">2. Kegiatan apa yang tidak terlaksana?</label>
+                <textarea id="eval-missed" rows="2" placeholder="Daftar kegiatan yang belum/tidak terlaksana..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">3. Apa alasan kegiatan tidak terlaksana?</label>
+                <textarea id="eval-reasons" rows="2" placeholder="Kendala atau faktor penyebabnya..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">4. Apakah ada perubahan jadwal?</label>
+                <textarea id="eval-changes" rows="2" placeholder="Ringkas perubahan jadwal yang terjadi hari ini..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">5. Apa hal baik yang saya lakukan hari ini?</label>
+                <textarea id="eval-good" rows="2" placeholder="Hal positif atau pencapaian kecil yang patut disyukuri..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">6. Apa yang perlu diperbaiki besok?</label>
+                <textarea id="eval-improve" rows="2" placeholder="Kebiasaan atau strategi yang akan ditingkatkan..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">7. Apa target utama untuk besok?</label>
+                <textarea id="eval-target" rows="2" placeholder="1–3 prioritas utama besok..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Catatan Bebas</label>
+                <textarea id="eval-notes" rows="3" placeholder="Tuliskan refleksi bebas, ide, atau pengingat tambahan..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"></textarea>
+              </div>
+              <div class="flex items-center justify-between pt-2">
+                <span id="eval-saved-status" class="text-xs text-slate-500">Belum ada evaluasi tersimpan untuk tanggal ini.</span>
+                <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition">Simpan Evaluasi</button>
+              </div>
+            </form>
+
+            <!-- Side Summary & Past Evaluations -->
+            <div class="lg:col-span-4 space-y-4">
+              <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+                <h3 class="font-bold text-slate-900 mb-3">Ringkasan Data Tanggal Ini</h3>
+                <div id="eval-day-summary" class="space-y-3 text-xs"></div>
+              </div>
+
+              <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+                <h3 class="font-bold text-slate-900 mb-3">Riwayat Evaluasi Tersimpan</h3>
+                <div id="eval-history-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 5: RIWAYAT & PENCARIAN ==================== -->
+        <section id="view-history" class="app-view hidden space-y-5">
+          <div>
+            <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">Riwayat &amp; Pencarian</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Telusuri seluruh aktivitas, transaksi keuangan, perubahan jadwal, dan evaluasi hanya dengan sebagian kata atau nominal.</p>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="hist-search" placeholder="Cari tanggal, kegiatan, transaksi, kategori, nominal (mis. 15000), atau status..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 bg-slate-50/50" />
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <button data-hist-range="today" class="hist-range-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Hari Ini</button>
+              <button data-hist-range="yesterday" class="hist-range-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Kemarin</button>
+              <button data-hist-range="week" class="hist-range-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Minggu Ini</button>
+              <button data-hist-range="month" class="hist-range-btn px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">Bulan Ini</button>
+              <button data-hist-range="custom" class="hist-range-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Pilih Rentang</button>
+              <button data-hist-range="all" class="hist-range-btn px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200">Semua Waktu</button>
+            </div>
+
+            <div id="hist-custom-dates" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Dari Tanggal</label>
+                <input type="date" id="hist-date-from" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Sampai Tanggal</label>
+                <input type="date" id="hist-date-to" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+              <select id="hist-type-filter" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-slate-50">
+                <option value="all">Semua Tipe Data</option>
+                <option value="schedule">Jadwal Kegiatan</option>
+                <option value="transaction">Transaksi Keuangan</option>
+                <option value="change">Perubahan Jadwal</option>
+                <option value="evaluation">Evaluasi Harian</option>
+              </select>
+              <select id="hist-status-filter" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-slate-50">
+                <option value="all">Semua Status Jadwal</option>
+                <option value="selesai">Selesai</option>
+                <option value="berjalan">Sedang Dikerjakan</option>
+                <option value="belum">Belum Dikerjakan</option>
+                <option value="tidak_terlaksana">Tidak Terlaksana</option>
+                <option value="changed">Mengalami Perubahan</option>
+              </select>
+              <span id="hist-count-badge" class="ml-auto text-xs font-semibold text-slate-500">0 hasil</span>
+            </div>
+          </div>
+
+          <div id="hist-results" class="space-y-2.5"></div>
+        </section>
+
+        <!-- ==================== VIEW 6: LAPORAN MINGGUAN & BULANAN ==================== -->
+        <section id="view-report" class="app-view hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">Laporan Produktivitas &amp; Keuangan</h2>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Pantau tren mingguan dan bulanan secara visual.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 no-print">
+              <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                <i data-lucide="printer" class="w-4 h-4"></i>Cetak
+              </button>
+              <button type="button" data-open-modal="export-modal" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>Ekspor Excel
+              </button>
+            </div>
+          </div>
+
+          <!-- Period Controls -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
+            <div class="inline-flex p-1 rounded-xl bg-slate-100 self-start">
+              <button data-rep-mode="weekly" class="rep-mode-btn px-4 py-1.5 rounded-lg bg-white shadow-sm text-blue-700 text-xs font-bold">Mingguan</button>
+              <button data-rep-mode="monthly" class="rep-mode-btn px-4 py-1.5 rounded-lg text-slate-600 text-xs font-semibold">Bulanan</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="rep-prev" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+              <span id="rep-period-label" class="text-xs sm:text-sm font-bold text-slate-800 min-w-[160px] text-center">Minggu Ini</span>
+              <button type="button" id="rep-next" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+
+          <!-- KPI Grid -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Total Direncanakan</div>
+              <div id="rep-kpi-planned" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">0</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Total Selesai</div>
+              <div id="rep-kpi-done" class="text-2xl font-extrabold text-emerald-600 mt-1 tabular-nums">0</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Persentase Produktivitas</div>
+              <div id="rep-kpi-pct" class="text-2xl font-extrabold text-blue-600 mt-1 tabular-nums">0%</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Berubah / Tidak Terlaksana</div>
+              <div id="rep-kpi-ch-miss" class="text-2xl font-extrabold text-amber-600 mt-1 tabular-nums">0 / 0</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm">
+              <div class="text-xs font-semibold text-emerald-700">Total Pemasukan</div>
+              <div id="rep-kpi-in" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-1 tabular-nums">Rp0</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm">
+              <div class="text-xs font-semibold text-rose-700">Total Pengeluaran</div>
+              <div id="rep-kpi-out" class="text-lg sm:text-xl font-extrabold text-rose-600 mt-1 tabular-nums">Rp0</div>
+            </div>
+            <div class="col-span-2 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold text-slate-500">Saldo Bersih Periode</div>
+                <div id="rep-kpi-net" class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">Rp0</div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+            </div>
+          </div>
+
+          <!-- Charts -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+              <h3 class="font-bold text-slate-900 mb-1">Perkembangan Produktivitas Harian (%)</h3>
+              <p class="text-xs text-slate-500 mb-4">Hanya menghitung jadwal kegiatan, bukan transaksi</p>
+              <div class="h-64"><canvas id="rep-prod-chart"></canvas></div>
+            </div>
+            <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+              <h3 class="font-bold text-slate-900 mb-1">Pemasukan vs Pengeluaran Harian</h3>
+              <p class="text-xs text-slate-500 mb-4">Perbandingan arus kas harian dalam Rupiah</p>
+              <div class="h-64"><canvas id="rep-fin-chart"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Daily Summary Table -->
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm overflow-x-auto">
+            <h3 class="font-bold text-slate-900 mb-3">Rincian Per Hari</h3>
+            <table class="w-full text-left text-xs min-w-[640px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[11px]">
+                  <th class="py-2.5 pr-3">Tanggal</th>
+                  <th class="py-2.5 px-2 text-center">Jadwal</th>
+                  <th class="py-2.5 px-2 text-center">Selesai</th>
+                  <th class="py-2.5 px-2 text-center">Berubah</th>
+                  <th class="py-2.5 px-2 text-center">Tdk Terlaksana</th>
+                  <th class="py-2.5 px-2 text-center">Produktivitas</th>
+                  <th class="py-2.5 px-2 text-right">Pemasukan</th>
+                  <th class="py-2.5 pl-2 text-right">Pengeluaran</th>
+                </tr>
+              </thead>
+              <tbody id="rep-daily-table" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Mobile / Tablet Bottom Nav -->
+    <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-6 px-1 py-1 pb-[max(0.35rem,env(safe-area-inset-bottom))]">
+      <button data-nav="dashboard" class="mobile-nav-btn active flex flex-col items-center justify-center py-1 text-slate-500">
+        <span class="mobile-nav-dot opacity-0 w-1 h-1 rounded-full bg-blue-600 mb-0.5 transition"></span>
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span class="text-[10px] mt-0.5 leading-tight">Beranda</span>
+      </button>
+      <button data-nav="schedule" class="mobile-nav-btn flex flex-col items-center justify-center py-1 text-slate-500">
+        <span class="mobile-nav-dot opacity-0 w-1 h-1 rounded-full bg-blue-600 mb-0.5 transition"></span>
+        <i data-lucide="calendar-check" class="w-4 h-4"></i>
+        <span class="text-[10px] mt-0.5 leading-tight">Jadwal</span>
+      </button>
+      <button data-nav="finance" class="mobile-nav-btn flex flex-col items-center justify-center py-1 text-slate-500">
+        <span class="mobile-nav-dot opacity-0 w-1 h-1 rounded-full bg-blue-600 mb-0.5 transition"></span>
+        <i data-lucide="wallet" class="w-4 h-4"></i>
+        <span class="text-[10px] mt-0.5 leading-tight">Uang</span>
+      </button>
+      <button data-nav="evaluation" class="mobile-nav-btn flex flex-col items-center justify-center py-1 text-slate-500">
+        <span class="mobile-nav-dot opacity-0 w-1 h-1 rounded-full bg-blue-600 mb-0.5 transition"></span>
+        <i data-lucide="clipboard-pen" class="w-4 h-4"></i>
+        <span class="text-[10px] mt-0.5 leading-tight">Evaluasi</span>
+      </button>
+      <button data-nav="history" class="mobile-nav-btn flex flex-col items-center justify-center py-1 text-slate-500">
+        <span class="mobile-nav-dot opacity-0 w-1 h-1 rounded-full bg-blue-600 mb-0.5 transition"></span>
+        <i data-lucide="history" class="w-4 h-4"></i>
+        <span class="text-[10px] mt-0.5 leading-tight">Riwayat</span>
+      </button>
+      <button data-nav="report" class="mobile-nav-btn flex flex-col items-center justify-center py-1 text-slate-500">
+        <span class="mobile-nav-dot opacity-0 w-1 h-1 rounded-full bg-blue-600 mb-0.5 transition"></span>
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+        <span class="text-[10px] mt-0.5 leading-tight">Laporan</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal: Add / Edit Schedule -->
+  <div id="schedule-modal" class="app-modal hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="sched-modal-title" class="text-lg font-extrabold text-slate-900">Tambah Jadwal Kegiatan</h3>
+        <button type="button" data-close-modal="schedule-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="schedule-form" class="space-y-3.5">
+        <input type="hidden" id="sf-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nama Kegiatan *</label>
+          <input type="text" id="sf-title" required placeholder="Contoh: Mengerjakan tugas kuliah" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal *</label>
+            <input type="date" id="sf-date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Jam Mulai *</label>
+            <input type="time" id="sf-start" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Jam Selesai *</label>
+            <input type="time" id="sf-end" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
+            <select id="sf-category" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+              <option>Ibadah</option>
+              <option>Kesehatan &amp; Olahraga</option>
+              <option>Kuliah &amp; Belajar</option>
+              <option>Tugas &amp; Proposal</option>
+              <option>Pekerjaan &amp; Proyek</option>
+              <option>Keluarga</option>
+              <option selected>Pribadi</option>
+              <option>Sosial</option>
+              <option>Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Prioritas</label>
+            <select id="sf-priority" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+              <option value="tinggi">Tinggi</option>
+              <option value="sedang" selected>Sedang</option>
+              <option value="rendah">Rendah</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Lokasi (Opsional)</label>
+          <input type="text" id="sf-location" placeholder="Contoh: Rumah / Kampus / Perpustakaan" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Catatan / Tujuan Kegiatan</label>
+          <textarea id="sf-notes" rows="2" placeholder="Apa hasil akhir yang diharapkan?" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="schedule-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm">Simpan Jadwal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Catat Perubahan Jadwal -->
+  <div id="change-modal" class="app-modal hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold text-slate-900">Catat Perubahan Jadwal</h3>
+        <button type="button" data-close-modal="change-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 mb-4 text-xs">
+        <div class="font-bold text-amber-800 uppercase tracking-wider text-[10px] mb-1">Jadwal Awal (Akan Disimpan di Histori)</div>
+        <div id="chg-orig-preview" class="font-bold text-slate-900"></div>
+        <div id="chg-orig-meta" class="text-slate-600 mt-0.5"></div>
+      </div>
+      <form id="change-form" class="space-y-3.5">
+        <input type="hidden" id="cf-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nama Kegiatan Baru *</label>
+          <input type="text" id="cf-title" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Baru *</label>
+            <input type="date" id="cf-date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mulai *</label>
+            <input type="time" id="cf-start" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Selesai *</label>
+            <input type="time" id="cf-end" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kategori Baru</label>
+            <select id="cf-category" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+              <option>Ibadah</option>
+              <option>Kesehatan &amp; Olahraga</option>
+              <option>Kuliah &amp; Belajar</option>
+              <option>Tugas &amp; Proposal</option>
+              <option>Pekerjaan &amp; Proyek</option>
+              <option>Keluarga</option>
+              <option>Pribadi</option>
+              <option>Sosial</option>
+              <option>Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Lokasi Baru</label>
+            <input type="text" id="cf-location" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Alasan Perubahan *</label>
+          <textarea id="cf-reason" required rows="2" placeholder="Contoh: Pekerjaan proposal ditunda karena ada keperluan keluarga" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Tambahan</label>
+          <textarea id="cf-extra" rows="2" placeholder="Catatan lain (opsional)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="change-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow-sm">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Riwayat Perubahan Jadwal -->
+  <div id="change-history-modal" class="app-modal hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-xl max-h-[85vh] overflow-y-auto p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold text-slate-900">Histori Perubahan Jadwal</h3>
+        <button type="button" data-close-modal="change-history-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="change-history-body" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Pindah Tanggal -->
+  <div id="move-date-modal" class="app-modal hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-extrabold text-slate-900">Pindahkan ke Tanggal Lain</h3>
+        <button type="button" data-close-modal="move-date-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p id="mv-preview" class="text-xs text-slate-500 mb-4"></p>
+      <form id="move-date-form" class="space-y-3">
+        <input type="hidden" id="mv-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Tujuan *</label>
+          <input type="date" id="mv-date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <label class="flex items-start gap-2 text-xs text-slate-600 cursor-pointer">
+          <input type="checkbox" id="mv-log-change" checked class="mt-0.5 rounded border-slate-300 text-blue-600" />
+          <span>Simpan perpindahan ini ke riwayat perubahan jadwal</span>
+        </label>
+        <div id="mv-reason-wrap">
+          <label class="block text-xs font-bold text-slate-700 mb-1">Alasan Pemindahan</label>
+          <input type="text" id="mv-reason" placeholder="Contoh: Dijadwalkan ulang ke besok" value="Dipindahkan ke tanggal lain" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="move-date-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Pindahkan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Alasan Tidak Terlaksana -->
+  <div id="missed-reason-modal" class="app-modal hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-extrabold text-slate-900">Tandai Tidak Terlaksana</h3>
+        <button type="button" data-close-modal="missed-reason-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p id="mr-preview" class="text-xs text-slate-500 mb-3"></p>
+      <form id="missed-reason-form" class="space-y-3">
+        <input type="hidden" id="mr-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Alasan Tidak Terlaksana *</label>
+          <textarea id="mr-reason" required rows="3" placeholder="Tuliskan kendala atau alasan mengapa kegiatan tidak terlaksana..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" data-close-modal="missed-reason-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Simpan Status</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Transaction -->
+  <div id="tx-modal" class="app-modal hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="tx-modal-title" class="text-lg font-extrabold text-slate-900">Catat Transaksi Keuangan</h3>
+        <button type="button" data-close-modal="tx-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="tx-form" class="space-y-3.5">
+        <input type="hidden" id="tf-id" />
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-100">
+          <button type="button" data-tf-type="pengeluaran" class="tf-type-btn py-2 rounded-lg text-xs font-bold bg-rose-600 text-white shadow-sm">Pengeluaran (-)</button>
+          <button type="button" data-tf-type="pemasukan" class="tf-type-btn py-2 rounded-lg text-xs font-semibold text-slate-600">Pemasukan (+)</button>
+        </div>
+        <input type="hidden" id="tf-type" value="pengeluaran" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nama Transaksi *</label>
+          <input type="text" id="tf-title" required placeholder="Contoh: Sarapan / Uang dari orang tua" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Nominal (Rp) *</label>
+          <input type="number" id="tf-amount" required min="1" step="1" placeholder="15000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold tabular-nums" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal *</label>
+            <input type="date" id="tf-date" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Jam *</label>
+            <input type="time" id="tf-time" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Kategori</label>
+          <select id="tf-category" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+            <option>Makan &amp; Minum</option>
+            <option>Transport &amp; Bensin</option>
+            <option>Belanja</option>
+            <option>Tagihan &amp; Listrik</option>
+            <option>Pendidikan &amp; Kampus</option>
+            <option>Kesehatan</option>
+            <option>Hiburan</option>
+            <option>Uang Saku / Orang Tua</option>
+            <option>Gaji &amp; Proyek</option>
+            <option>Tabungan</option>
+            <option>Lainnya</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Tambahan</label>
+          <textarea id="tf-notes" rows="2" placeholder="Opsional..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="tx-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">Simpan Transaksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Backup & Ekspor -->
+  <div id="export-modal" class="app-modal hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">Backup &amp; Ekspor Data</h3>
+        <button type="button" data-close-modal="export-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-2.5">
+        <button type="button" id="exp-xlsx-btn" class="w-full p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 flex items-center gap-3 text-left transition">
+          <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-700 shrink-0"></i>
+          <div>
+            <div class="text-sm font-bold text-emerald-900">Ekspor Excel (.xlsx) Multi-Sheet</div>
+            <div class="text-[11px] text-emerald-700">Ringkasan, Jadwal, Perubahan, Keuangan &amp; Evaluasi</div>
+          </div>
+        </button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" id="exp-csv-sched-btn" class="p-3 rounded-2xl border border-slate-200 hover:bg-slate-50 text-left transition">
+            <div class="text-xs font-bold text-slate-800">CSV Jadwal</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">UTF-8 siap Excel</div>
+          </button>
+          <button type="button" id="exp-csv-tx-btn" class="p-3 rounded-2xl border border-slate-200 hover:bg-slate-50 text-left transition">
+            <div class="text-xs font-bold text-slate-800">CSV Keuangan</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">UTF-8 siap Excel</div>
+          </button>
+        </div>
+        <button type="button" id="exp-ics-selected-btn" class="w-full p-3.5 rounded-2xl border border-blue-200 bg-blue-50 hover:bg-blue-100 flex items-center gap-3 text-left transition">
+          <i data-lucide="calendar-plus" class="w-5 h-5 text-blue-700 shrink-0"></i>
+          <div>
+            <div class="text-sm font-bold text-blue-900">Ekspor Kalender HP (.ics)</div>
+            <div class="text-[11px] text-blue-700">Semua jadwal pada tanggal aktif dengan pengingat WITA</div>
+          </div>
+        </button>
+        <div class="border-t border-slate-100 pt-3 space-y-2">
+          <div class="text-xs font-bold text-slate-700">Backup Penuh (JSON)</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="exp-json-btn" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Download Backup</button>
+            <label class="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold text-center cursor-pointer transition">
+              Restore JSON
+              <input type="file" id="import-json-input" accept="application/json,.json" class="hidden" />
+            </label>
+          </div>
+          <label class="flex items-center gap-2 text-[11px] text-slate-500 cursor-pointer">
+            <input type="checkbox" id="import-replace-check" class="rounded border-slate-300" />
+            <span>Ganti seluruh data saat ini ketika Restore JSON (default: gabungkan)</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Alarm & Pengingat -->
+  <div id="alarm-modal" class="app-modal hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">Pengingat &amp; Alarm HP</h3>
+        <button type="button" data-close-modal="alarm-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-sm font-bold text-slate-900">Notifikasi &amp; Suara Web</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Berbunyi otomatis saat tab ini terbuka &amp; waktu WITA tiba</div>
+        </div>
+        <button type="button" id="toggle-alarm-btn" class="px-3.5 py-2 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold transition shrink-0">Nonaktif</button>
+      </div>
+
+      <button type="button" id="test-alarm-sound-btn" class="w-full py-2.5 px-4 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center gap-2 transition">
+        <i data-lucide="volume-2" class="w-4 h-4"></i>Tes Suara Pengingat
+      </button>
+
+      <div class="space-y-2.5 text-xs text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
+        <div class="font-bold text-slate-900">Cara Agar Alarm Tetap Bunyi Saat Browser Ditutup:</div>
+        <p><strong>1. Ekspor ke Kalender (`.ics`) — Android &amp; iPhone:</strong> Klik ikon kalender pada jadwal (atau tombol <em>Ekspor .ics</em>) lalu buka filenya di HP. Jadwal otomatis masuk ke Google Calendar / Apple Calendar lengkap dengan pengingat 10 menit sebelum &amp; tepat waktu (zona WITA).</p>
+        <p><strong>2. Setel Alarm HP — Khusus Android Chrome:</strong> Klik ikon alarm pada kartu jadwal untuk membuka aplikasi Jam bawaan HP dengan jam dan nama kegiatan sudah terisi otomatis, lalu ketuk Simpan.</p>
+        <p class="text-[11px] text-slate-400">Browser HP membatasi website membunyikan alarm sistem di latar belakang secara otomatis demi keamanan perangkat.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Info Mode Cloud / Lokal -->
+  <div id="cloud-info-modal" class="app-modal hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">Status Penyimpanan Data</h3>
+        <button type="button" data-close-modal="cloud-info-modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="cloud-info-body" class="text-xs text-slate-600 leading-relaxed space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Custom Confirm -->
+  <div id="confirm-modal" class="app-modal hidden fixed inset-0 z-[80] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+      <h3 id="confirm-title" class="text-base font-extrabold text-slate-900">Konfirmasi</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="confirm-cancel" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+        <button type="button" id="confirm-ok" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
